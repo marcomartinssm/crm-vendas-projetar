@@ -1285,7 +1285,7 @@ document.addEventListener('click', e => {
   if (b.dataset.meus !== undefined) { modoLink = false; history.replaceState(null, '', location.pathname); tela = { nome: 'lista' }; render(); }
 });
 // ---------- funis: Pré-atendimento (SDR) e Funil de vendas (funil "Atendimento" do CRM Leads) ----------
-const FUN = { cfg: null, pre: null, nut: null, sdrs: [], fases: [], status: [], leads: [], busca: '', corretor: '', recad: {} };
+const FUN = { cfg: null, pre: null, nut: null, sdrs: [], fases: [], status: [], leads: [], busca: '', corretor: '', origem: '', recad: {} };
 async function carregarFunil() {
   DESC.carregado = false; // motivos dos descartados recarregam junto com o funil
   const { data: cs } = await db.from('crm_vendas_config').select('chave, valor').in('chave', ['funil_vendas', 'funil_pre', 'sdrs']);
@@ -1613,8 +1613,19 @@ function passaFiltro(l) {
   // Número curto (até 5 dígitos, com ou sem "nº"/"#") = nº do atendimento ou código do imóvel, exatos; não procura pedaço de telefone.
   const curto = /^\s*(n[ºo°]?\.?\s*|#)?\d{1,5}\s*$/i.test(FUN.busca);
   return (!FUN.corretor || l.corretor_id === FUN.corretor) &&
+    (!FUN.origem || !TELAS_ORIGEM.includes(tela.nome) || (l.origem || 'Sem origem') === FUN.origem) &&
     (!FUN.busca || (curto ? String(l.numero) === q || String(l.codigo_imovel || '').trim() === q
       : [l.nome, l.telefone, l.codigo_imovel, l.origem].join(' ').toLowerCase().includes(FUN.busca.toLowerCase()) || (q && String(l.telefone || '').replace(/\D/g, '').includes(q))));
+}
+// Filtro por mídia de origem: só na fila do dia, no pré-atendimento e no funil de vendas.
+var TELAS_ORIGEM = ['fila', 'pre', 'funil'];
+function filtroOrigem(doFunil) {
+  if (!TELAS_ORIGEM.includes(tela.nome)) return '';
+  const base = FUN.leads.filter(l => doFunil(l) && (tela.nome !== 'fila' || gestor() || l.corretor_id === usuario));
+  const cont = {}; base.forEach(l => { const o = l.origem || 'Sem origem'; cont[o] = (cont[o] || 0) + 1; });
+  if (FUN.origem && !(FUN.origem in cont)) cont[FUN.origem] = 0;
+  const ops = Object.entries(cont).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return `<select id="forigem"><option value="">Todas as origens</option>${ops.map(([o, n]) => `<option value="${esc(o)}" ${FUN.origem === o ? 'selected' : ''}>${esc(o)} (${n})</option>`).join('')}</select>`;
 }
 function barraFiltros(funilId, rotuloAtrasados, atrasado, fim) {
   const doFunil = (l) => !funilId || l.funil_id === funilId;
@@ -1623,6 +1634,7 @@ function barraFiltros(funilId, rotuloAtrasados, atrasado, fim) {
       <input id="fbusca" placeholder="Buscar nome, telefone, código ou nº do atendimento" value="${esc(FUN.busca)}">
       ${atrasado ? `<button data-soatrasados class="${FUN.soAtrasados ? 'principal' : ''}">${FUN.soAtrasados ? '✓ ' : ''}${rotuloAtrasados} (${FUN.leads.filter(l => doFunil(l) && atrasado(l)).length})</button>` : ''}
       ${gestor() ? `<select id="fcorretor"><option value="">Todos os corretores</option>${corrs.map(([id, n]) => `<option value="${id}" ${FUN.corretor === id ? 'selected' : ''}>${esc(n)}${eSdr(id) ? ' (SDR)' : ''}${(() => { const k = atrasado ? FUN.leads.filter(l => doFunil(l) && l.corretor_id === id && atrasado(l)).length : 0; return k ? ` · ${k} ${rotuloAtrasados.replace('Só ', '')}` : ''; })()}</option>`).join('')}</select>` : ''}
+      ${filtroOrigem(doFunil)}
       ${fim || ''}
     </div>`;
 }
@@ -1875,6 +1887,7 @@ function telaNovoLead() {
 }
 document.addEventListener('change', e => {
   if (e.target.id === 'fcorretor') { FUN.corretor = e.target.value; render(); }
+  if (e.target.id === 'forigem') { FUN.origem = e.target.value; render(); }
   if (e.target.id === 'mstatus') {
     const s = FUN.status.find(x => String(x.id) === e.target.value);
     document.getElementById('mextra').innerHTML = s ? extrasMover(s.tipo) : '';
