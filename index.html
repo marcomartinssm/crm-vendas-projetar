@@ -1334,6 +1334,8 @@ const ENT = { lista: [], recentes: [] };
 const veEntrada = () => false;
 const ATENDENTE_ALUGUEL = { central: 'Milene', ALUGUELARA: 'Thainara' };
 const ORIGENS_ENTRADA = ['WhatsApp', 'Meta Ads', 'Placa', 'Site', 'Instagram Imobiliária', 'Instagram Corretor', 'Indicação', 'Grupo Zap', 'Construtora Carlessi', 'Anúncio Corretor', 'Plantão Imobiliária', 'Outro'];
+// "+ Novo lead": a mesma lista da Entrada + Prospecção ativa e Cliente antigo (desde 06/12/2026).
+const ORIGENS_NOVO_LEAD = [...ORIGENS_ENTRADA.slice(0, -1), 'Prospecção ativa', 'Cliente antigo', 'Outro'];
 async function carregarEntrada() {
   if (!veEntrada()) { ENT.lista = []; ENT.recentes = []; return; }
   const semana = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -1879,7 +1881,7 @@ function telaNovoLead() {
     <div id="ndup"></div>
     ${gestor() ? `<div class="q"><label>Corretor responsável *</label><select id="n_cor"><option value="">Selecione</option>${CORRETORES_ATIVOS.map(c => `<option value="${c.id}">${esc(c.nome)}${eSdr(c.id) ? ' (SDR)' : ''}</option>`).join('')}</select></div>`
       : `<div class="q"><label>Corretor responsável</label><div>${esc(CORRETORES[usuario] || 'Você')}</div></div>`}
-    <div class="grade"><div class="q"><label>Origem</label><select id="n_origem"><option>Prospecção ativa</option><option>Indicação</option><option>Placa</option><option>Instagram do corretor</option><option>Cliente antigo</option><option>Outro</option></select></div><div class="q"><label>Código do imóvel (se tiver)</label><input id="n_cod" placeholder="1001"></div></div>
+    <div class="grade"><div class="q"><label>Origem</label><select id="n_origem"><option value="">Por onde o cliente chegou?</option>${ORIGENS_NOVO_LEAD.map(o => `<option>${o}</option>`).join('')}</select></div><div class="q"><label>Código do imóvel (se tiver)</label><input id="n_cod" placeholder="1001"></div></div>
     <div class="q"><label>Observação</label><textarea id="n_obs" rows="2" placeholder="O que o cliente procura"></textarea></div>
     <div class="erro" id="nerro"></div>
     <button class="principal" data-salvarlead>Salvar lead</button>
@@ -2003,6 +2005,7 @@ document.addEventListener('click', async e => {
     const v = (id) => document.getElementById(id)?.value.trim() || '';
     const er = document.getElementById('nerro');
     if (!v('n_nome') || !v('n_tel')) { er.textContent = 'Informe nome e WhatsApp.'; return; }
+    if (!v('n_origem')) { er.textContent = 'Escolha a mídia de origem.'; return; }
     if (gestor() && !v('n_cor')) { er.textContent = 'Escolha o corretor responsável.'; return; }
     b.disabled = true;
     if (await conferirDuplicado(v('n_tel'))) { b.disabled = false; return; }
