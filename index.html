@@ -73,6 +73,8 @@
   .quem { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--lado-txt); flex-wrap: wrap; }
   .quem select { width: auto; padding: 6px 10px; background: rgba(255,255,255,.06); border-color: var(--lado-borda); color: var(--lado-on); }
   .quem select option { color: #1c2028; background: #fff; }
+  #modogestor-box { flex-direction: row; white-space: nowrap; color: var(--lado-on); }
+  #modogestor { width: 16px; height: 16px; margin: 0; flex: none; accent-color: #e05a6b; }
   #quem-nome { color: var(--lado-on); font-weight: 600; }
   #sair { background: transparent; border-color: var(--lado-borda); color: var(--lado-txt); }
   #sair:hover { color: var(--lado-on); border-color: var(--lado-txt); }
@@ -258,7 +260,7 @@
 <header>
   <h1><span class="logo">P</span><span>CRM Vendas<small>Projetar Imóveis</small></span></h1>
   <nav class="abas" id="abas"></nav>
-  <div class="quem" id="quem" hidden><span id="vercomo-box" hidden>Ver como <select id="vercomo"></select></span><label id="modogestor-box" hidden style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="modogestor"> Visualizar como gestor</label><span id="quem-nome"></span><button id="trocarsenha">Trocar senha</button><button id="sair">Sair</button></div>
+  <div class="quem" id="quem" hidden><span id="vercomo-box" hidden>Ver como <select id="vercomo"></select></span><label id="modogestor-box" hidden style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="modogestor"> Visualizar como gestor</label><span id="quem-nome"></span><button id="trocarsenha">Trocar senha</button><button id="sair">Sair</button></div>
 </header>
 <section id="login" hidden>
   <form class="card" id="form-login">
