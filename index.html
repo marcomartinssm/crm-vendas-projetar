@@ -258,7 +258,7 @@
 <header>
   <h1><span class="logo">P</span><span>CRM Vendas<small>Projetar Imóveis</small></span></h1>
   <nav class="abas" id="abas"></nav>
-  <div class="quem" id="quem" hidden><span id="vercomo-box" hidden>Ver como <select id="vercomo"></select></span><span id="quem-nome"></span><button id="trocarsenha">Trocar senha</button><button id="sair">Sair</button></div>
+  <div class="quem" id="quem" hidden><span id="vercomo-box" hidden>Ver como <select id="vercomo"></select></span><label id="modogestor-box" hidden style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="modogestor"> Visualizar como gestor</label><span id="quem-nome"></span><button id="trocarsenha">Trocar senha</button><button id="sair">Sair</button></div>
 </header>
 <section id="login" hidden>
   <form class="card" id="form-login">
@@ -424,6 +424,7 @@ let filtro = { busca: '', status: '' };
 let NOME_GESTOR = 'Gestor';
 let VER = null; // gestor vendo o sistema como um corretor (só visualização)
 let MEU_CORRETOR = null;
+let GESTOR_OPCIONAL = false; // gestor que também é corretor: entra vendo só os leads dele e liga "Visualizar como gestor" quando quiser
 let GESTOR_CORRETOR = null; // cadastro de corretor do gestor (pelo e-mail): o que ele agencia pelo link ele mesmo revisa
 const gestor = () => souAprovador && !VER;
 const meus = () => DB.imoveis;
@@ -2492,8 +2493,13 @@ async function entrar(s) {
   NOME_GESTOR = (CORRETORES[meu] || (cors || []).find(c => (c.email || '').toLowerCase() === s.user.email.toLowerCase())?.nome || s.user.email.split('@')[0]).split(' ')[0];
   NOME_GESTOR = NOME_GESTOR.charAt(0).toUpperCase() + NOME_GESTOR.slice(1);
   $('quem-nome').textContent = souAprovador ? `${NOME_GESTOR} · gestor` : (CORRETORES[usuario] || s.user.email);
-  $('vercomo-box').hidden = !souAprovador;
-  if (souAprovador) {
+  // Gestor opcional (ex.: Antônio): sem o "Ver como"; uma chavinha liga/desliga a visão de gestor. Desligada = vê só os leads dele.
+  const { data: go } = souAprovador ? await db.from('crm_vendas_config').select('valor').eq('chave', 'gestor_opcional').maybeSingle() : { data: null };
+  GESTOR_OPCIONAL = souAprovador && (go?.valor || []).includes(s.user.id);
+  $('modogestor-box').hidden = !GESTOR_OPCIONAL;
+  if (GESTOR_OPCIONAL) aplicarModoGestor(localStorage.getItem('crmv_modo_gestor_' + s.user.id) === '1');
+  $('vercomo-box').hidden = !souAprovador || GESTOR_OPCIONAL;
+  if (souAprovador && !GESTOR_OPCIONAL) {
     const { data: g } = await db.rpc('crm_vendas_corretores_game');
     const ids = (g || []).map(x => typeof x === 'string' ? x : Object.values(x)[0]);
     // SDRs ficam fora do jogo (pontuação), mas o gestor também pode ver o sistema como eles.
@@ -2503,8 +2509,21 @@ async function entrar(s) {
   }
   $('login').hidden = true; $('app').hidden = false; $('quem').hidden = false;
   await Promise.all([carregar(), carregarFunil()]);
-  if (modoLink && usuario && !souAprovador) abrirForm(novoImovel(usuario)); else { modoLink = false; tela = { nome: souAprovador ? 'painel' : 'funil' }; render(); }
+  if (modoLink && usuario && !gestor()) abrirForm(novoImovel(usuario)); else { modoLink = false; tela = { nome: gestor() ? 'painel' : 'funil' }; render(); }
 }
+function aplicarModoGestor(ligado) {
+  $('modogestor').checked = ligado;
+  VER = ligado ? null : MEU_CORRETOR; usuario = MEU_CORRETOR;
+  $('quem-nome').textContent = ligado ? `${NOME_GESTOR} · gestor` : (CORRETORES[MEU_CORRETOR] || NOME_GESTOR);
+}
+$('modogestor').addEventListener('change', async (e) => {
+  aplicarModoGestor(e.target.checked);
+  localStorage.setItem('crmv_modo_gestor_' + sessao.user.id, e.target.checked ? '1' : '0');
+  ATV.carregado = false; ATV.metas = null; PTS.carregado = false; PTS.ranking = null; COM.carregado = false; COM.dados = null; PNL.dados = null;
+  FUN.corretor = '';
+  await Promise.all([carregar(), carregarFunil()]);
+  tela = { nome: gestor() ? 'painel' : 'funil' }; render();
+});
 $('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('erro-login').textContent = '';
