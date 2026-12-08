@@ -1612,11 +1612,14 @@ function telaFila() {
 // Busca e filtro de corretor (gestor), usados no funil e na fila do dia.
 function passaFiltro(l) {
   const q = FUN.busca.toLowerCase().replace(/\D/g, '');
-  // Número curto (até 5 dígitos, com ou sem "nº"/"#") = nº do atendimento ou código do imóvel, exatos; não procura pedaço de telefone.
+  // Número curto (até 5 dígitos) = nº do atendimento ou código do imóvel, exatos, ou o final do telefone (4 ou 5 dígitos).
+  // Com "nº"/"#" na frente, procura só o nº do atendimento.
   const curto = /^\s*(n[ºo°]?\.?\s*|#)?\d{1,5}\s*$/i.test(FUN.busca);
+  const soNumero = /^\s*(n[ºo°]?\.?\s*|#)\d/i.test(FUN.busca);
+  const finalTel = (t) => q.length >= 4 && String(t || '').replace(/\D/g, '').endsWith(q);
   return (!FUN.corretor || l.corretor_id === FUN.corretor) &&
     (!FUN.origem || !TELAS_ORIGEM.includes(tela.nome) || (l.origem || 'Sem origem') === FUN.origem) &&
-    (!FUN.busca || (curto ? String(l.numero) === q || String(l.codigo_imovel || '').trim() === q
+    (!FUN.busca || (curto ? String(l.numero) === q || (!soNumero && (String(l.codigo_imovel || '').trim() === q || finalTel(l.telefone)))
       : [l.nome, l.telefone, l.codigo_imovel, l.origem].join(' ').toLowerCase().includes(FUN.busca.toLowerCase()) || (q && String(l.telefone || '').replace(/\D/g, '').includes(q))));
 }
 // Filtro por mídia de origem: só na fila do dia, no pré-atendimento e no funil de vendas.
