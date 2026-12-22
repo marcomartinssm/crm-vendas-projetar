@@ -69,6 +69,7 @@
   [data-aba=ativ] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3Cpath d='m9 16 2 2 4-4'/%3E%3C/svg%3E"); }
   [data-aba=pontos] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9H4a2 2 0 0 1 0-4h2M18 9h2a2 2 0 0 0 0-4h-2'/%3E%3Cpath d='M6 3h12v7a6 6 0 0 1-12 0z'/%3E%3Cpath d='M12 16v3M8 22h8M10 19h4'/%3E%3C/svg%3E"); }
   [data-aba=comissao] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='20' height='12' rx='2'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3Cpath d='M6 12h.01M18 12h.01'/%3E%3C/svg%3E"); }
+  [data-aba=cursos] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 9 10-5 10 5-10 5z'/%3E%3Cpath d='M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5'/%3E%3Cpath d='M22 9v6'/%3E%3C/svg%3E"); }
   [data-aba=aprovacao] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E"); }
   .quem { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--lado-txt); flex-wrap: wrap; }
   .quem select { width: auto; padding: 6px 10px; background: rgba(255,255,255,.06); border-color: var(--lado-borda); color: var(--lado-on); }
@@ -436,11 +437,11 @@ function render() {
   document.getElementById('abas').hidden = modoLink;
   const abas = gestor() ? [['painel', 'Painel']] : [];
   if (veEntrada()) abas.push(['entrada', ENT.lista.length ? `Entrada (${ENT.lista.length})` : 'Entrada']);
-  abas.push(['fila', 'Fila do dia'], ['pre', 'Pré-atendimento'], ['funil', 'Funil de vendas'], ['nut', 'Nutrição'], ['desc', 'Descartados'], ['lista', 'Imóveis'], ['ativ', 'Atividades'], ['pontos', 'Pontuação'], ['comissao', 'Comissão']);
+  abas.push(['fila', 'Fila do dia'], ['pre', 'Pré-atendimento'], ['funil', 'Funil de vendas'], ['nut', 'Nutrição'], ['desc', 'Descartados'], ['lista', 'Imóveis'], ['ativ', 'Atividades'], ['pontos', 'Pontuação'], ['comissao', 'Comissão'], ['cursos', 'Cursos']);
   if (gestor()) { const n = DB.imoveis.filter(i => i.status === 'aguardando').length + POSSE.length + CONF.length; abas.push(['aprovacao', n ? `Aprovação 🔔 ${n}` : 'Aprovação (0)']); }
   const leadAberto = tela.nome === 'lead' ? FUN.leads.find(x => x.id === tela.id) : null;
   const atual = leadAberto ? (tela.de || abaDoLead(leadAberto))
-    : ['painel', 'comissao', 'pontos', 'ativ', 'pre', 'fila', 'nut', 'desc', 'entrada', 'aprovacao'].includes(tela.nome) ? tela.nome
+    : ['painel', 'comissao', 'cursos', 'pontos', 'ativ', 'pre', 'fila', 'nut', 'desc', 'entrada', 'aprovacao'].includes(tela.nome) ? tela.nome
     : tela.nome === 'importar' ? 'pre'
     : ['funil', 'lead', 'novolead'].includes(tela.nome) ? 'funil' : 'lista';
   document.getElementById('abas').innerHTML = abas.map(([k, t]) => `<button data-aba="${k}" class="${atual === k ? 'on' : ''}">${t}</button>`).join('');
@@ -459,6 +460,7 @@ function render() {
   else if (tela.nome === 'entrada') app.innerHTML = telaEntrada();
   else if (tela.nome === 'painel') { app.innerHTML = telaPainel(); if (!PNL.dados) carregarPainel(); }
   else if (tela.nome === 'comissao') { app.innerHTML = telaComissao(); if (!COM.carregado) carregarComissao(); }
+  else if (tela.nome === 'cursos') app.innerHTML = telaCursos();
   else if (tela.nome === 'pontos') { app.innerHTML = telaPontos(); if (!PTS.carregado) carregarPontos(); }
   else if (tela.nome === 'ativ') { app.innerHTML = telaAtividades(); if (!ATV.carregado) carregarAtividades();
     const th = app.querySelector('.gchk th.ghoje'); if (th) { const box = th.closest('div'); box.scrollLeft = Math.max(0, th.offsetLeft - 260); } }
@@ -1532,6 +1534,18 @@ async function carregarDescartados() {
   }
   DESC.mot = mot; DESC.carregado = true;
   if (tela.nome === 'desc') render();
+}
+// ---------- cursos (área de membros na Kiwify; cada corretor entra com o próprio login de lá) ----------
+const CURSOS = [
+  { nome: 'Onboarding Projetar Imóveis', texto: 'Aulas para os corretores da Projetar.', link: 'https://members.kiwify.com/?club=09bd3472-51b5-40b4-afe7-c4bb4144ddc4' },
+];
+function telaCursos() {
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">${CURSOS.map(c => `
+    <a class="card" href="${esc(c.link)}" target="_blank" rel="noopener" style="display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit">
+      <h2 style="margin:0">${esc(c.nome)}</h2>
+      <span class="dica">${esc(c.texto)}</span>
+      <span style="color:var(--azul);font-weight:600;margin-top:8px">Acessar curso ↗</span>
+    </a>`).join('')}</div>`;
 }
 function telaDescartados() {
   if (!FUN.cfg) return '<div class="vazio">Carregando…</div>';
