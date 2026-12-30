@@ -166,3 +166,11 @@ Depois abrir http://localhost:8897 (entrar com o login do CRM Leads).
 ## Ainda não feito
 - Endereço final: decidir junto com o CRM Leads.
 - Time Platina em stand-by.
+
+## Fluxo da visita (30/12/2026)
+- Banco: `supabase/visita-corretor.sql`. SDR (ou gestor) agenda e **escolhe o corretor obrigatoriamente**; `crm_vendas_mover_lead` grava o agendamento no nome da SDR e já transfere (dois updates em `leads`: o relatório da SDR depende disso). Sai um aviso só (`transferencia`, com `extras.visita`).
+- Corretor tem 2h (`prazo_transferencia_horas`) para falar com o cliente; status novo "Visita confirmada com o cliente" (tipo `confirmacao`, não muda a etapa). Qualquer contato registrado cumpre o prazo de 2h.
+- Agendar de novo na mesma etapa = remarcar (`extras.remarcada`), não soma outra visita no painel.
+- Cobrança do feedback: avisos `feedback` (1h depois da visita) e `feedback_prazo` (24h), só para visitas depois de `crm_vendas_config.cobranca_visita_desde`.
+- Data da visita: aceita de 30 dias atrás até 120 dias à frente (tela e banco).
+- Painel "Visitas por corretor": `crm_vendas_painel_visitas`.

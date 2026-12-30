@@ -305,7 +305,8 @@ async function listarGrupos(instanciaParam: string | null) {
 
 // ---------- avisos no WhatsApp do corretor ----------
 // A fila crm_vendas_avisos é preenchida por gatilhos no banco: transferência e visita agendada (crm_vendas_movimentos)
-// e recadastro (interacoes "Novo cadastro"). O prazo vencido da transferência entra aqui, a partir de crm_vendas_alertas().
+// e recadastro (interacoes "Novo cadastro"). O prazo vencido da transferência e a cobrança do feedback da visita
+// (1h depois do horário marcado e de novo com 24h) entram aqui, a partir de crm_vendas_alertas().
 // Só envia dentro de avisos_horario (Brasília, ex. "8-21"); fora disso o aviso espera. Aviso com mais de 2 dias é descartado.
 
 const LINK_CRM = "https://marcomartinssm.github.io/crm-vendas-projetar/";
@@ -358,6 +359,14 @@ async function montarAviso(a: any, cfg: Record<string, string>, nomes: Record<st
     const { data: ag } = await db.from("crm_vendas_movimentos").select("extras").eq("lead_id", a.lead_id).eq("status_tipo", "agendamento")
       .order("quando", { ascending: false }).limit(1).maybeSingle();
     const de = nomes[m?.extras?.de_corretor]?.nome;
+    // Veio junto com o agendamento: o corretor precisa chamar o cliente e confirmar a visita
+    if (m?.extras?.visita) {
+      const v = [`📅 *Visita agendada para ${corretor?.nome ?? "—"}*`, "", fichaLead(l), `🗓️ *${dataHora(m.extras.visita)}*`];
+      if (de) v.push(`Agendado por: ${de}`);
+      if (m.observacao) v.push(`📝 ${m.observacao}`);
+      v.push("", `⏱️ Chame o cliente em até ${horas}h, confirme a visita e marque "Visita confirmada" no CRM Vendas:`, LINK_CRM);
+      return { texto: v.join("\n"), para: destinos(telCorretor) };
+    }
     const t = [`📲 *Lead transferido*`, "", fichaLead(l)];
     if (ag?.extras?.data_visita) t.push(`📅 Visita: ${dataHora(ag.extras.data_visita)}`);
     if (de) t.push(`Passado por: ${de}`);
@@ -378,13 +387,21 @@ async function montarAviso(a: any, cfg: Record<string, string>, nomes: Record<st
     const { data: m } = await db.from("crm_vendas_movimentos").select("observacao, extras, por").eq("id", Number(a.ref)).maybeSingle();
     const { data: uc } = m?.por ? await db.from("usuarios_corretores").select("corretor_id").eq("user_id", m.por).maybeSingle() : { data: null };
     const quem = uc?.corretor_id ? nomes[uc.corretor_id]?.nome : null;
-    const t = [`📅 *Visita agendada*`, "", fichaLead(l)];
+    const t = [`📅 *Visita ${m?.extras?.remarcada ? "remarcada" : "agendada"}*`, "", fichaLead(l)];
     t.push(`🗓️ *${dataHora(m?.extras?.data_visita) ?? "data não informada"}*`);
     if (m?.extras?.codigo_imovel) t.push(`Imóvel da visita: Cód. ${m.extras.codigo_imovel}`);
     t.push(`Corretor: ${corretor?.nome ?? "—"}`);
     if (quem && quem !== corretor?.nome) t.push(`Agendado por: ${quem}`);
     if (m?.observacao) t.push(`📝 ${m.observacao}`);
     t.push("", "Depois da visita, registre o resultado no CRM Vendas:", LINK_CRM);
+    return { texto: t.join("\n"), para: destinos(telCorretor) };
+  }
+
+  if (a.tipo === "feedback" || a.tipo === "feedback_prazo") {
+    const venceu = a.tipo === "feedback_prazo";
+    const t = [venceu ? `⚠️ *Prazo vencido — visita sem feedback*` : `📝 *Como foi a visita?*`, "", fichaLead(l),
+      `🗓️ Visita: ${dataHora(String(a.ref).split("@")[1])}`, `Com: ${corretor?.nome ?? "—"}`, "",
+      venceu ? "Passou de 24h. Registre agora no CRM Vendas o que aconteceu:" : "Registre o resultado no CRM Vendas em até 24h depois da visita:", LINK_CRM];
     return { texto: t.join("\n"), para: destinos(telCorretor) };
   }
 
@@ -413,6 +430,19 @@ async function processarAvisos(opcoes: { teste?: boolean }) {
   const [ini, fim] = String(cfg.avisos_horario ?? "8-21").split("-").map(Number);
   const hora = new Date(Date.now() - FUSO_MS).getUTCHours();
   const noHorario = hora >= ini && hora < fim;
+
+  // Feedback da visita: só entra na fila no horário de avisos, para não cobrar de manhã o que foi respondido à noite.
+  if (noHorario && !opcoes.teste) {
+    const { data: cd } = await db.from("crm_vendas_config").select("valor").eq("chave", "cobranca_visita_desde").maybeSingle();
+    const inicio = cd?.valor ? new Date(String(cd.valor)).getTime() : Infinity;
+    const visitas = (al ?? []).filter((x: any) => x.tipo === "feedback" && Number(x.horas) >= 1 && new Date(x.referencia).getTime() >= inicio);
+    if (visitas.length) {
+      await db.from("crm_vendas_avisos").upsert(
+        visitas.map((x: any) => ({ tipo: x.nivel === "vermelho" ? "feedback_prazo" : "feedback", lead_id: x.lead_id, ref: `${x.lead_id}@${x.referencia}`, corretor_id: x.corretor_id })),
+        { onConflict: "tipo,ref", ignoreDuplicates: true },
+      );
+    }
+  }
 
   const limite = new Date(Date.now() - 2 * 86400000).toISOString();
   if (!opcoes.teste) {

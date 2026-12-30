@@ -1602,7 +1602,7 @@ function alertaTxt(a) {
   if (a.tipo === 'retorno') return a.nivel === 'vermelho' ? `Atrasado: lead novo sem retorno há ${h}h` : `Lead novo: responda em até ${Math.max(1, 24 - h)}h`;
   if (a.tipo === 'feedback') return a.nivel === 'vermelho' ? `Atrasado: feedback da visita (${d >= 1 ? d + 'd' : h + 'h'})` : `Visita passou: registre o resultado (vence em ${Math.max(1, 24 - h)}h)`;
   if (a.tipo === 'followup') return a.nivel === 'vermelho' ? `Atrasado: follow-up da visita (${h}h)` : `Follow-up vence em ${Math.max(1, 36 - h)}h`;
-  if (a.tipo === 'transferencia') return a.nivel === 'vermelho' ? `Atrasado: recebido por transferência há ${h}h sem contato` : 'Recebido por transferência: faça o 1º contato';
+  if (a.tipo === 'transferencia') return a.nivel === 'vermelho' ? `Atrasado: recebido por transferência há ${h}h sem contato` : (FUN.leads.find(x => x.id === a.lead_id)?.fase_id === FUN.cfg?.agendamento ? 'Visita agendada para você: chame o cliente e confirme' : 'Recebido por transferência: faça o 1º contato');
   if (a.tipo === 'agenda') return `Atrasado: contato agendado para ${agendaTxt(a.referencia)}`;
   return a.nivel === 'vermelho' ? `Atrasado: sem contato há ${d} dias` : `Sem contato há ${d} dias: faça contato até amanhã`;
 }
@@ -1883,7 +1883,8 @@ function statusPossiveis(l) {
     // "Retornar em N dias" aparece para o pré, a nutrição, os leads da SDR e o gestor.
     if (s.origem === 'nutricao' && !(pre || nut || eSdr(l.corretor_id) || gestor())) return false;
     if (s.tipo === 'contato') return true;
-    if (s.fase_id === l.fase_id) return false;
+    if (s.tipo === 'confirmacao') return l.fase_id === FUN.cfg.agendamento;
+    if (s.fase_id === l.fase_id) return s.tipo === 'agendamento'; // agendar de novo = remarcar a visita
     if (s.tipo === 'contato_feito') {
       // Saindo da nutrição, a tentativa de contato volta para o "1º contato".
       if (nut) return s.fase_id === FUN.pre?.c1;
@@ -1895,14 +1896,14 @@ function statusPossiveis(l) {
 function formMover(l) {
   const sts = statusPossiveis(l);
   const ordemFunil = (f) => (FUN.pre && f.funil_id === FUN.pre.funil ? 0 : f.funil_id === FUN.cfg.funil ? 1 : 2) * 100 + f.ordem;
-  const grupos = FUN.fases.filter(f => sts.some(s => s.fase_id === f.id)).sort((a, b) => ordemFunil(a) - ordemFunil(b));
+  const grupos = FUN.fases.filter(f => f.id !== l.fase_id && sts.some(s => s.fase_id === f.id)).sort((a, b) => ordemFunil(a) - ordemFunil(b));
   // Fase do mesmo funil do lead aparece sem rótulo; as outras dizem de qual funil são (a nutrição sempre).
   const nomeFase = (f) => {
     const onde = FUN.pre && f.funil_id === FUN.pre.funil ? 'pré-atendimento' : f.funil_id === FUN.cfg.funil ? 'funil de vendas' : 'nutrição';
     return f.funil_id === l.funil_id && onde !== 'nutrição' ? f.nome : `${f.nome} (${onde})`;
   };
   return `<div class="q"><label for="mstatus">Status *</label>
-      <select id="mstatus"><option value="">Selecione o status</option><optgroup label="Continua em ${esc(faseNome(l.fase_id))}">${sts.filter(s => s.tipo === 'contato').map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</optgroup>${grupos.map(f => `<optgroup label="${esc(nomeFase(f))}">${sts.filter(s => s.fase_id === f.id).map(s => `<option value="${s.id}">${esc(s.nome)}${s.tipo === 'perdido' || s.tipo === 'descartado' ? ' (' + esc(f.nome) + ')' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
+      <select id="mstatus"><option value="">Selecione o status</option><optgroup label="Continua em ${esc(faseNome(l.fase_id))}">${sts.filter(s => ['contato', 'confirmacao'].includes(s.tipo) || s.fase_id === l.fase_id).sort((a, b) => (b.tipo === 'confirmacao') - (a.tipo === 'confirmacao')).map(s => `<option value="${s.id}">${esc(s.tipo === 'agendamento' ? 'Remarcar a visita' : s.nome)}</option>`).join('')}</optgroup>${grupos.map(f => `<optgroup label="${esc(nomeFase(f))}">${sts.filter(s => s.fase_id === f.id).map(s => `<option value="${s.id}">${esc(s.nome)}${s.tipo === 'perdido' || s.tipo === 'descartado' ? ' (' + esc(f.nome) + ')' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
       <div class="dica" id="mdest"></div></div>
     <div id="mextra"></div>
     <div class="q"><label for="mcontato">Contato feito *</label><select id="mcontato"><option value="">Como falou com o cliente?</option>${CONTATOS.map(c => `<option>${c}</option>`).join('')}</select></div>
@@ -1962,8 +1963,25 @@ async function abrirModalTransferir(id) {
   m.hidden = false;
 }
 const fecharModal = () => { const m = document.getElementById('modal'); m.hidden = true; m.innerHTML = ''; };
-function extrasMover(tipo) {
-  if (tipo === 'agendamento') return `<div class="grade"><div class="q"><label>Data e hora da visita *</label><input type="datetime-local" id="x_data"></div><div class="q"><label>Código do imóvel</label><input id="x_cod" placeholder="1001"></div></div>`;
+// Quem agenda pela SDR (ou o gestor) escolhe o corretor da visita; o lead passa para ele na hora. Corretor agendando o próprio lead fica com ele.
+const escolheCorretorVisita = (l) => !!l && (eSdr(l.corretor_id) || !l.corretor_id || gestor());
+async function preencherCorretorVisita(l) {
+  const { data: sg } = await db.rpc('crm_vendas_sugerir_corretor', { p_lead: l.id });
+  const sel = document.getElementById('x_vcor'); if (!sel) return;
+  const dono = l.corretor_id && !eSdr(l.corretor_id) ? l.corretor_id : null;
+  const sug = dono || sg?.corretor, motivo = dono ? 'já está com o lead' : sg?.motivo === 'agenciador' ? 'agenciador do imóvel' : 'próximo da roleta';
+  [...sel.options].forEach(o => { if (o.value && o.value === sug) o.textContent += ` (${motivo})`; });
+  if (!sel.value && sug) sel.value = sug;
+}
+// Data da visita: pega erro de digitação (ano errado, visita muito para trás ou muito para frente).
+function erroDataVisita(valor) {
+  const d = new Date(valor), dias = (d - Date.now()) / 864e5;
+  if (isNaN(d)) return 'Informe a data e a hora da visita.';
+  if (dias > 120 || dias < -30) return `Confira a data da visita: ficou ${d.toLocaleDateString('pt-BR')}.`;
+  return '';
+}
+function extrasMover(tipo, l) {
+  if (tipo === 'agendamento') return `${escolheCorretorVisita(l) ? `<div class="q"><label for="x_vcor">Corretor que vai fazer a visita *</label><select id="x_vcor"><option value="">Selecione o corretor</option>${CORRETORES_ATIVOS.filter(c => !eSdr(c.id)).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><div class="dica">O lead passa para ele agora. Ele recebe um WhatsApp e tem 2h para chamar o cliente e confirmar a visita.</div></div>` : ''}<div class="grade"><div class="q"><label>Data e hora da visita *</label><input type="datetime-local" id="x_data"></div><div class="q"><label>Código do imóvel</label><input id="x_cod" placeholder="1001"></div></div>`;
   if (tipo === 'proposta') return `<div class="grade"><div class="q"><label>Valor da proposta (R$) *</label><input type="number" id="x_valor"></div><div class="q"><label>Forma de pagamento</label><select id="x_pag"><option>Financiamento</option><option>À vista</option><option>Permuta</option><option>Misto</option></select></div></div>`;
   if (tipo === 'venda') return `<div class="grade"><div class="q"><label>Tipo de venda *</label><select id="x_tipo"><option value="terceiro">Imóvel de terceiro</option><option value="incorporadora">Incorporadora</option><option value="construcao">Construção Projetar</option></select></div><div class="q"><label>Origem</label><select id="x_origem"><option value="sdr">Lead do SDR / imobiliária</option><option value="prospeccao">Prospecção do corretor</option><option value="indicacao">Indicação</option></select></div></div>
     <div class="grade"><div class="q"><label>Valor da venda (R$) *</label><input type="number" id="x_valor"></div><div class="q"><label>Honorário (%) *</label><input type="number" step="0.1" id="x_hon"></div><div class="q"><label>Venda dividida?</label><select id="x_div"><option value="nao">Não</option><option value="sim">Sim, com outro corretor</option></select></div></div>
@@ -1988,6 +2006,7 @@ async function historicoLead(id) {
     .sort((a, b) => new Date(b.quando) - new Date(a.quando));
   const extrasTxt = (x) => { const p = [];
     if (x.data_visita) p.push('visita ' + new Date(x.data_visita).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }));
+    if (x.visita_corretor) p.push('com ' + (CORRETORES[x.visita_corretor] || 'corretor'));
     if (x.valor) p.push(brl(x.valor)); if (x.honorario) p.push('honorário ' + x.honorario + '%');
     if (x.codigo_imovel) p.push('Cód. ' + x.codigo_imovel); return p.length ? ' · ' + p.join(' · ') : ''; };
   el.innerHTML = '<h3>Histórico</h3>' + (data.map(m => m.edicao ? `<div class="hist"><b>${m.campo === 'nome' ? 'Nome alterado' : 'Telefone alterado'}</b>
@@ -2091,17 +2110,20 @@ function telaNovoLead() {
     <button class="principal" data-salvarlead>Salvar lead</button>
   </div>`;
 }
+const leadDoForm = () => { const id = document.querySelector('[data-mover]')?.dataset.mover; return FUN.leads.find(x => x.id === id); };
 document.addEventListener('change', e => {
   if (e.target.id === 'fcorretor') { FUN.corretor = e.target.value; render(); }
   if (e.target.id === 'forigem') { FUN.origem = e.target.value; render(); }
   if (e.target.id === 'mstatus') {
     const s = FUN.status.find(x => String(x.id) === e.target.value);
-    document.getElementById('mextra').innerHTML = s ? extrasMover(s.tipo) : '';
+    document.getElementById('mextra').innerHTML = s ? extrasMover(s.tipo, leadDoForm()) : '';
+    if (s?.tipo === 'agendamento' && document.getElementById('x_vcor')) preencherCorretorVisita(leadDoForm());
     document.getElementById('merro').textContent = '';
-    const px = document.getElementById('mproxbox'); if (px) px.hidden = !!s && ['venda', 'perdido', 'descartado'].includes(s.tipo);
+    const px = document.getElementById('mproxbox'); if (px) px.hidden = !!s && ['venda', 'perdido', 'descartado', 'agendamento'].includes(s.tipo);
     const lab = document.getElementById('mobslabel');
     if (lab) lab.textContent = s && s.tipo === 'contato' ? 'Observação * (o que foi conversado)' : s && ['perdido', 'descartado'].includes(s.tipo) ? 'Observação * (o que aconteceu)' : 'Observação (opcional)';
     if (s && s.tipo === 'contato') { document.getElementById('mdest').innerHTML = 'O lead <b>continua na mesma etapa</b>; só registra o contato.'; return; }
+    if (s && s.tipo === 'confirmacao') { document.getElementById('mdest').innerHTML = 'Marque depois de falar com o cliente. O lead <b>continua em Agendamento de visita</b>.'; return; }
     const fd = FUN.fases.find(f => f.id === s?.fase_id);
     const extraFunil = fd && FUN.pre && tela && ((tela.nome === 'lead' && noPre(FUN.leads.find(x => x.id === tela.id) || {})) || (document.querySelector('#modal [data-mover]') && noPre(FUN.leads.find(x => x.id === document.querySelector('#modal [data-mover]').dataset.mover) || {}))) && fd.funil_id !== FUN.pre.funil ? (fd.funil_id === FUN.cfg.funil ? ' (sai do pré-atendimento e vai para o funil de vendas)' : ' (sai do pré-atendimento)') : '';
     document.getElementById('mdest').innerHTML = s ? `Vai para <span class="selo ${['perdido', 'descartado', 'noshow_corretor'].includes(s.tipo) ? 'vermelho' : s.tipo === 'venda' ? 'verde' : 'azul'}">${esc(faseNome(s.fase_id))}</span>${extraFunil}${s.tipo === 'noshow_corretor' ? ' <span class="selo vermelho">−50 pts e 1 semana sem leads do SDR</span>' : ''}` : '';
@@ -2182,6 +2204,11 @@ document.addEventListener('click', async e => {
     if (stObj && ['perdido', 'descartado'].includes(stObj.tipo) && !obs) { er.textContent = 'Escreva a observação explicando a perda.'; return; }
     const v = (id) => document.getElementById(id)?.value || '';
     const ex = { contato };
+    if (stObj?.tipo === 'agendamento') {
+      if (document.getElementById('x_vcor') && !v('x_vcor')) { er.textContent = 'Escolha o corretor que vai fazer a visita.'; return; }
+      const ed = erroDataVisita(v('x_data')); if (ed) { er.textContent = ed; return; }
+      if (v('x_vcor')) ex.visita_corretor = v('x_vcor');
+    }
     if (v('x_data')) ex.data_visita = new Date(v('x_data')).toISOString();
     if (v('x_cod')) ex.codigo_imovel = v('x_cod').trim();
     if (v('x_valor')) ex.valor = v('x_valor');
@@ -2196,7 +2223,8 @@ document.addEventListener('click', async e => {
     const { error } = await db.rpc('crm_vendas_mover_lead', { p_lead: ds.mover, p_status: +st, p_obs: obs, p_extras: ex });
     b.disabled = false;
     if (error) { er.textContent = error.message; return; }
-    aviso(stObj && stObj.tipo === 'contato' ? 'Contato registrado.' : 'Lead movido.');
+    const donoAntes = FUN.leads.find(x => x.id === ds.mover)?.corretor_id;
+    aviso(stObj?.tipo === 'contato' ? 'Contato registrado.' : stObj?.tipo === 'confirmacao' ? 'Visita confirmada.' : ex.visita_corretor && ex.visita_corretor !== donoAntes ? `Visita agendada. O lead passou para ${CORRETORES[ex.visita_corretor] || 'o corretor'}.` : stObj?.tipo === 'agendamento' ? 'Visita agendada.' : 'Lead movido.');
     const doModal = !document.getElementById('modal').hidden;
     fecharModal();
     const abaAntes = tela.nome;
@@ -2521,13 +2549,14 @@ function periodoPainel() {
 }
 async function carregarPainel() {
   const [ini, fim] = periodoPainel();
-  const [{ data, error }, org, ag] = await Promise.all([
+  const [{ data, error }, org, ag, vis] = await Promise.all([
     db.rpc('crm_vendas_painel', { p_ini: ini, p_fim: fim }),
     db.rpc('crm_vendas_painel_origens', { p_ini: ini, p_fim: fim }),
     db.rpc('crm_vendas_agenda_resumo', { p_ini: ini, p_fim: new Date(hojeBR() + 'T23:59:59-03:00').toISOString() }), // agenda: até o fim de hoje
+    db.rpc('crm_vendas_painel_visitas', { p_ini: ini, p_fim: fim }),
   ]);
   if (error) { aviso('Não foi possível carregar o painel.', true); return; }
-  PNL.dados = data; PNL.origens = org.data || null; PNL.agenda = ag.data || []; if (tela.nome === 'painel') render();
+  PNL.dados = data; PNL.origens = org.data || null; PNL.agenda = ag.data || []; PNL.visitas = vis.data || []; if (tela.nome === 'painel') render();
 }
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
 function telaPainel() {
@@ -2566,6 +2595,12 @@ function telaPainel() {
       ${d.corretores.map(c => `<tr style="border-top:1px solid var(--borda)"><td style="padding:7px 4px;font-weight:600">${esc(c.nome)}</td><td>${c.leads_abertos}</td><td style="color:${c.atrasados ? 'var(--vermelho)' : 'inherit'}">${c.atrasados}</td><td>${c.contatos}</td><td>${c.visitas}</td><td>${c.propostas}</td><td>${c.vendas}</td><td>${brl(c.vgv)}</td><td style="color:${c.faltas ? 'var(--vermelho)' : 'inherit'}">${c.faltas}</td><td>${c.atividades}</td><td>${c.agenciamentos}</td>
         <td>${c.imoveis_ativos ? `${c.imoveis_ativos} · nota ${fmtPts(c.media_carteira)} · ${c.carteira_em_dia}% em dia` : '—'}</td><td>${fmtPts(c.pontos)}${c.pontos_ativos ? '' : ' <span class="dica">(guardados)</span>'}</td></tr>`).join('')}
     </tbody></table></div>
+  ${(PNL.visitas || []).length ? `<div class="card" style="margin-bottom:12px;overflow-x:auto"><h2 style="font-size:16px;margin:0 0 4px">Visitas por corretor</h2>
+    <div class="dica" style="margin-bottom:8px">Visitas com data dentro do período e que já passaram do horário. O feedback vale até 24h depois da visita.</div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:680px"><thead><tr style="color:var(--suave);text-align:left">
+      ${['Corretor', 'Marcadas', 'Confirmadas', 'Feitas', 'Não compareceu', 'Sem feedback', 'Feedback em 24h', 'Tempo médio do feedback'].map(h => `<th style="padding:6px 4px;font-weight:600">${h}</th>`).join('')}</tr></thead><tbody>
+      ${PNL.visitas.map(v => `<tr style="border-top:1px solid var(--borda)"><td style="padding:7px 4px;font-weight:600">${esc(v.nome || 'Sem corretor')}</td><td>${v.marcadas}</td><td>${v.confirmadas}</td><td>${v.feitas}</td><td>${v.nao_compareceu}</td><td style="color:${v.sem_resultado ? 'var(--vermelho)' : 'inherit'}">${v.sem_resultado}</td><td>${v.no_prazo} de ${v.marcadas}</td><td>${v.media_h == null ? '—' : v.media_h < 1 ? 'menos de 1h' : v.media_h < 48 ? Math.round(v.media_h) + 'h' : Math.round(v.media_h / 24) + ' dias'}</td></tr>`).join('')}
+    </tbody></table></div>` : ''}
   ${painelOrigens(PNL.origens)}
   <div class="det">
     <div class="card"><h2 style="font-size:16px;margin:0 0 8px">Como está o funil agora</h2>
