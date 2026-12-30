@@ -95,6 +95,7 @@ Regras do processo e da gamificação: documento "Processo de Vendas e Gamifica�
 
 ## Pontuação (aba "Pontuação")
 - `crm_vendas_ranking()` monta o ranking do semestre de calendário (jan–jun, jul–dez; 2º sem/2026 = teste, oficial a partir de 01/01/2027) chamando `crm_vendas_pontos_corretor(c)` para cada corretor do game. Tudo é calculado na hora a partir do funil, imóveis, atividades e das fotos diárias (`crm_vendas_atrasos_diarios`, `crm_vendas_carteira_diaria`, gravadas pelo pg_cron às 18h).
+- Prêmio do 1º lugar: constante `PREMIO_SEMESTRE` no `index.html` (por início do semestre). 1º sem/2027 = curso ou mentoria de R$ 4.000. Semestre sem prêmio cadastrado não mostra a faixa.
 - Regras: pontos só valem após a 1ª venda do semestre; agenciamento no máximo 42% do total; +50 a cada 4 semanas seguidas com todas as metas; total nunca negativo.
 
 ## Comissão (aba "Comissão", game trimestral)

@@ -2501,10 +2501,13 @@ async function carregarPontos() {
   if (tela.nome === 'pontos') render();
 }
 const fmtPts = (n) => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+// prêmio do 1º lugar, por semestre (início do semestre → prêmio)
+const PREMIO_SEMESTRE = { '2026-07-01': 'iPhone 18', '2027-01-01': 'um curso ou mentoria no valor de R$ 4.000' };
 function telaPontos() {
   if (!PTS.ranking) return '<div class="vazio">Calculando a pontuação…</div>';
   const sem = PTS.ranking[0]?.semestre;
   const periodo = sem ? `${new Date(sem.inicio + 'T12:00:00').toLocaleDateString('pt-BR')} a ${new Date(sem.fim + 'T12:00:00').toLocaleDateString('pt-BR')}` : '';
+  const premio = PREMIO_SEMESTRE[sem?.inicio] || '';
   let pos = 0;
   const linhas = PTS.ranking.map(r => {
     if (r.ativado) pos++;
@@ -2524,10 +2527,10 @@ function telaPontos() {
       ${grupos.map(g => { const its = r.itens.filter(i => i.grupo === g); const sub = its.reduce((a, i) => a + Number(i.pontos), 0);
         return `<div class="bloco" style="margin-top:12px"><h3 style="display:flex;justify-content:space-between"><span>${esc(g)}</span><span>${fmtPts(sub)}</span></h3>
           ${its.map(i => `<div class="linha"><span>${esc(i.item)}</span><span style="${Number(i.pontos) < 0 ? 'color:var(--vermelho)' : Number(i.pontos) > 0 ? 'font-weight:600' : 'color:var(--suave)'}">${fmtPts(i.pontos)}</span></div>`).join('')}</div>`; }).join('')}
-      <div class="dica" style="margin-top:10px">O total do semestre nunca fica negativo. Prêmio do líder do semestre: 📱 iPhone 18.</div>`;
+      <div class="dica" style="margin-top:10px">O total do semestre nunca fica negativo. ${premio ? `Prêmio do líder do semestre: ${premio}.` : ''}</div>`;
   }
   return `<div class="det">
-    <div class="card"><h2 style="font-size:16px;margin:0 0 2px">Ranking do semestre</h2><div class="dica" style="margin-bottom:8px">${esc(sem?.nome || 'Game de desenvolvimento')} · ${periodo}</div><div class="aviso" style="background:var(--verde-claro);color:var(--verde);margin-bottom:8px">🏆 Prêmio para o 1º lugar do semestre: <b>iPhone 18</b></div>${sem?.teste ? '<div class="aviso" style="background:var(--ambar-claro);color:var(--ambar);margin-bottom:8px">Semestre de teste: serve para todos aprenderem o sistema. O semestre oficial começa em 01/01/2027, com pontuação zerada.</div>' : ''}${linhas || '<div class="dica">Nenhum corretor no game.</div>'}
+    <div class="card"><h2 style="font-size:16px;margin:0 0 2px">Ranking do semestre</h2><div class="dica" style="margin-bottom:8px">${esc(sem?.nome || 'Game de desenvolvimento')} · ${periodo}</div>${premio ? `<div class="aviso" style="background:var(--verde-claro);color:var(--verde);margin-bottom:8px">🏆 Prêmio para o 1º lugar do semestre: <b>${premio}</b></div>` : ''}${sem?.teste ? `<div class="aviso" style="background:var(--verde-claro);color:var(--verde);margin-bottom:8px">🏆 Prêmio do 1º semestre de 2027: <b>${PREMIO_SEMESTRE['2027-01-01']}</b></div>` : ''}${sem?.teste ? '<div class="aviso" style="background:var(--ambar-claro);color:var(--ambar);margin-bottom:8px">Semestre de teste: serve para todos aprenderem o sistema. O semestre oficial começa em 01/01/2027, com pontuação zerada.</div>' : ''}${linhas || '<div class="dica">Nenhum corretor no game.</div>'}
       <div class="dica" style="margin-top:10px">Atualiza sozinho com o que é registrado no funil, nos imóveis e nas atividades.</div></div>
     <div class="card">${det}</div>
   </div>`;
