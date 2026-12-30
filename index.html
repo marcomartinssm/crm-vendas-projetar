@@ -105,14 +105,52 @@
   }
 
   /* entrada: fundo vinho com o diamante da logo */
-  body:has(#login:not([hidden])), body:has(#link-entrada:not([hidden])) { min-height: 100vh; background: #4d1127 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 446 584'%3E%3Cpath fill='white' fill-opacity='.045' fill-rule='evenodd' d='M223 0 446 130 223 584 0 130zM223 0 108 130 223 584 126 130zM223 0 214 130 223 584 232 130zM223 0 337 130 223 584 320 130z'/%3E%3C/svg%3E") right -8vh center / auto 116vh no-repeat fixed; }
-  body:has(#login:not([hidden])) header, body:has(#link-entrada:not([hidden])) header { background: none; justify-content: center; padding-top: 12vh; }
-  body:has(#login:not([hidden])) header h1, body:has(#link-entrada:not([hidden])) header h1 { flex-direction: column; gap: 14px; }
-  body:has(#login:not([hidden])) header h1 img, body:has(#link-entrada:not([hidden])) header h1 img { height: 64px; }
-  body:has(#login:not([hidden])) header h1 small, body:has(#link-entrada:not([hidden])) header h1 small { border: 0; padding: 0; }
-  #login, #link-entrada { max-width: 400px; margin: 28px auto; padding: 0 16px; }
-  #login .card, #link-entrada .card { padding: 28px; border: 0; box-shadow: var(--sombra-alta); }
-  #login h2, #link-entrada h2 { font-size: 23px; line-height: 1.2; font-weight: 700; }
+  body:has(#link-entrada:not([hidden])) { min-height: 100vh; background: #4d1127 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 446 584'%3E%3Cpath fill='white' fill-opacity='.045' fill-rule='evenodd' d='M223 0 446 130 223 584 0 130zM223 0 108 130 223 584 126 130zM223 0 214 130 223 584 232 130zM223 0 337 130 223 584 320 130z'/%3E%3C/svg%3E") right -8vh center / auto 116vh no-repeat fixed; }
+  body:has(#link-entrada:not([hidden])) header { background: none; justify-content: center; padding-top: 12vh; }
+  body:has(#link-entrada:not([hidden])) header h1 { flex-direction: column; gap: 14px; }
+  body:has(#link-entrada:not([hidden])) header h1 img { height: 64px; }
+  body:has(#link-entrada:not([hidden])) header h1 small { border: 0; padding: 0; }
+  #link-entrada { max-width: 400px; margin: 28px auto; padding: 0 16px; }
+  #link-entrada .card { padding: 28px; border: 0; box-shadow: var(--sombra-alta); }
+  #link-entrada h2 { font-size: 23px; line-height: 1.2; font-weight: 700; }
+  /* login: metade com o lançamento e a frase, metade com o acesso */
+  body:has(#login:not([hidden])) header { display: none; }
+  #login:not([hidden]) { display: grid; grid-template-columns: 1.15fr 1fr; min-height: 100vh; background: var(--card); }
+  .lgfoto { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 52px 60px; color: #fff; background: #2a0812 url(img/destaque-berghem.webp) 50% 30% / cover; }
+  .lgfoto::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #3a0b1ad9 0%, #3a0b1a00 26%, #3a0b1a1a 38%, #3a0b1ae0 66%, #2a0812 100%); }
+  .lgfoto > * { position: relative; }
+  .lgfoto img { height: 62px; align-self: flex-start; }
+  .lgfrase { margin: 0; max-width: 15em; font-size: 38px; line-height: 1.16; font-weight: 800; letter-spacing: -.03em; text-wrap: balance; }
+  .lgdestaque { margin-top: 28px; padding-top: 20px; border-top: 1px solid #ffffff40; color: #ecd9de; }
+  .lgdestaque b { display: block; margin: 2px 0; font-size: 20px; font-weight: 700; color: #fff; }
+  .lgacesso { display: flex; flex-direction: column; justify-content: center; width: 100%; max-width: 420px; margin: 0 auto; padding: 40px 20px; }
+  .lgdata { font-size: 13px; font-weight: 500; color: var(--suave); }
+  #login h2 { margin: 4px 0 26px; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.025em; }
+  #login .q input { height: 48px; font-size: 16px; }
+  .lgsenha { position: relative; }
+  .lgsenha input { padding-right: 50px; }
+  #versenha { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--suave); display: grid; place-items: center; }
+  #versenha[aria-pressed="true"] { color: var(--destaque); }
+  #login svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #login .principal { width: 100%; height: 50px; font-size: 15px; font-weight: 700; }
+  .lgesqueci { margin: 0 0 18px; text-align: right; }
+  #esqueci { color: var(--destaque); font-size: 13px; font-weight: 600; }
+  .lgatalhos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 32px; padding-top: 26px; border-top: 1px solid var(--borda); }
+  .lgatalhos a { padding: 14px; border-radius: var(--raio); background: var(--fundo); color: var(--texto); font-size: 13px; font-weight: 600; line-height: 1.35; text-decoration: none; }
+  .lgatalhos a:hover { background: var(--destaque-claro); }
+  .lgatalhos svg { display: block; margin-bottom: 8px; color: var(--destaque); }
+  .lgatalhos small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--suave); }
+  @media (max-width: 899px) {
+    #login:not([hidden]) { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .lgfoto { padding: 24px 22px 22px; gap: 90px; }
+    .lgfoto img { height: 46px; }
+    .lgfoto::before { background: linear-gradient(180deg, #3a0b1ad9 0%, #3a0b1a33 24%, #3a0b1ab3 46%, #2a0812f2 75%); }
+    .lgfrase { font-size: 23px; }
+    .lgdestaque { margin-top: 14px; padding-top: 12px; font-size: 13px; }
+    .lgdestaque b { font-size: 16px; }
+    .lgacesso { justify-content: flex-start; padding: 28px 22px; }
+    #login h2 { font-size: 24px; margin-bottom: 18px; }
+  }
   #titulo { max-width: 1240px; margin: 0 auto; padding: 26px 24px 0; font-size: 25px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
   body:not(:has(#app:not([hidden]))) #titulo { display: none; }
   #aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--texto); color: var(--fundo); padding: 11px 18px; border-radius: 12px; font-size: 14px; font-weight: 500; max-width: calc(100% - 32px); z-index: 30; box-shadow: var(--sombra-alta); }
@@ -285,14 +323,29 @@
   <div class="quem" id="quem" hidden><span id="vercomo-box" hidden>Ver como <select id="vercomo"></select></span><label id="modogestor-box" hidden style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" id="modogestor"> Visualizar como gestor</label><span id="quem-nome"></span><button id="trocarsenha">Trocar senha</button><button id="sair">Sair</button></div>
 </header>
 <section id="login" hidden>
-  <form class="card" id="form-login">
-    <h2 style="margin:0 0 16px">Entrar</h2>
-    <div class="q"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required></div>
-    <div class="q"><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required></div>
-    <div class="erro" id="erro-login"></div>
-    <button class="principal" style="width:100%;padding:10px">Entrar</button>
-    <div style="text-align:center;margin-top:10px"><a href="#" id="esqueci" style="color:var(--azul);font-size:14px">Esqueci minha senha</a></div>
-  </form>
+  <!-- lançamento em destaque: trocar a foto (.lgfoto no estilo), o nome e a linha de baixo -->
+  <div class="lgfoto">
+    <img src="img/logo-branca.webp" alt="Projetar Imóveis">
+    <div>
+      <p class="lgfrase">Hoje alguém vai encontrar o lar que procura. Que seja com você.</p>
+      <div class="lgdestaque">Em destaque<b>Berghem Residence</b>Centro de Araranguá · 2 e 3 dormitórios com suíte</div>
+    </div>
+  </div>
+  <div class="lgacesso">
+    <form id="form-login">
+      <div class="lgdata" id="lgdata"></div>
+      <h2 id="lgoi">Entrar</h2>
+      <div class="q"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required></div>
+      <div class="q"><label for="senha">Senha</label><div class="lgsenha"><input id="senha" type="password" autocomplete="current-password" required><button type="button" id="versenha" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <div class="lgesqueci"><a href="#" id="esqueci">Esqueci minha senha</a></div>
+      <div class="erro" id="erro-login" role="alert"></div>
+      <button class="principal">Entrar</button>
+    </form>
+    <div class="lgatalhos">
+      <a href="#novo" id="lgnovo"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M12 12v5M9.5 14.5h5"/></svg>Cadastrar agenciamento<small>Sem precisar de senha</small></a>
+      <a href="https://members.kiwify.com/?club=09bd3472-51b5-40b4-afe7-c4bb4144ddc4" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11.5V17c3 2.5 9 2.5 12 0v-5.5M22 9v6"/></svg>Cursos<small>Aulas da equipe na Kiwify</small></a>
+    </div>
+  </div>
 </section>
 <section id="link-entrada" hidden>
   <form class="card" id="form-link">
@@ -2561,6 +2614,14 @@ $('modogestor').addEventListener('change', async (e) => {
   await Promise.all([carregar(), carregarFunil()]);
   tela = { nome: gestor() ? 'painel' : 'funil' }; render();
 });
+{ const h = new Date().getHours(), d = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('lgdata').textContent = d[0].toUpperCase() + d.slice(1);
+  $('lgoi').textContent = h < 12 ? 'Bom dia!' : h < 18 ? 'Boa tarde!' : 'Boa noite!'; }
+$('versenha').addEventListener('click', () => {
+  const ver = $('senha').type === 'password'; $('senha').type = ver ? 'text' : 'password';
+  $('versenha').setAttribute('aria-pressed', ver); $('versenha').setAttribute('aria-label', ver ? 'Esconder senha' : 'Mostrar senha');
+});
+$('lgnovo').addEventListener('click', (e) => { e.preventDefault(); location.hash = 'novo'; location.reload(); });
 $('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('erro-login').textContent = '';
