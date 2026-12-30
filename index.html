@@ -376,13 +376,29 @@ const dias = (iso) => iso ? Math.floor((HOJE() - new Date(iso + 'T00:00:00')) / 
 const isoDiasAtras = (n) => { const d = HOJE(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const vazio = (v) => v === undefined || v === null || v === '';
 const brl = (v) => vazio(v) ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+// Número digitado à brasileira: "350.000" é trezentos e cinquenta mil, não 350
+const numBR = (v) => {
+  let s = String(v ?? '').replace(/[R$\s]/g, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) || s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  return Number(s) || 0;
+};
+const VENDA_MINIMA = 10000; // abaixo disso é erro de digitação
+// CPF (11 dígitos) ou CNPJ (14) com os dígitos verificadores certos
+function docValido(v) {
+  const d = String(v ?? '').replace(/\D/g, '');
+  if (/^(\d)\1+$/.test(d)) return false;
+  const dv = (base, pesos) => { const r = [...base].reduce((t, n, i) => t + +n * pesos[i], 0) % 11; return r < 2 ? 0 : 11 - r; };
+  if (d.length === 11) { const p = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]; return dv(d.slice(0, 9), p.slice(1)) === +d[9] && dv(d.slice(0, 10), p) === +d[10]; }
+  if (d.length === 14) { const p = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; return dv(d.slice(0, 12), p.slice(1)) === +d[12] && dv(d.slice(0, 13), p) === +d[13]; }
+  return false;
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Tabela de pontos do documento "Processo de Vendas e Gamificação" (c=casa, a=apartamento, s=sala, t=terreno; null = não existe)
 const ITENS = [
   { k: 'end', l: 'Endereço, finalidade e tipo', p: [2, 2, 2, 2], o: 1, ok: d => d.tipo && d.cep && d.rua && d.numero && d.bairro && d.cidade },
   { k: 'seo', l: 'Título e descrição SEO', p: [8, 8, 8, 8], o: 1, ok: d => d.estado && d.dest.length >= 2 && d.perto.length >= 1 },
-  { k: 'venda', l: 'Valor de venda', p: [3, 3, 3, 3], o: 1, ok: d => +d.venda > 0 },
+  { k: 'venda', l: 'Valor de venda', p: [3, 3, 3, 3], o: 1, ok: d => numBR(d.venda) >= VENDA_MINIMA },
   { k: 'area', l: 'Área principal', p: [3, 3, 3, 4], o: 1, ok: d => +d.area > 0 && (d.tipo !== 'terreno' || (+d.frente > 0 && +d.laterais > 0)) },
   { k: 'aterr', l: 'Área do terreno', p: [2, null, null, null], ok: d => +d.area_terreno > 0 },
   { k: 'comodos', l: 'Cômodos', p: [3, 3, 3, null], o: 1, ok: d => d.tipo === 'sala' ? !vazio(d.banh) : (!vazio(d.quartos) && !vazio(d.banh)) },
@@ -450,7 +466,7 @@ const STATUS = {
 
 function novoImovel(corretor) {
   return {
-    id: crypto.randomUUID(), corretor, status: 'rascunho', codigo: null, codigo_imoview: '',
+    id: crypto.randomUUID(), corretor, status: 'rascunho', codigo: null, codigo_imoview: '', imoview: null,
     tipo: '', cep: '', rua: '', numero: '', compl: '', uf: '', end: '', bairro: '', cidade: '', ref: '', predio: '', venda: '', condominio: '', iptu: '', fin: '', perm: '',
     area: '', area_global: '', area_terreno: '', salas: '', vaga_tipo: '', andares: '', unid_andar: '', elevadores: '', medidas: '', frente: '', laterais: '', area_auto: true, quartos: '', suites: '', banh: '', copa: '', vagas: '', andar: '', posicao: '', divisorias: '',
     usos: '', zoneamento: '', topografia: '', loteamento: '', infra: [], lazer: [], intr: [], ext: [],
@@ -466,11 +482,11 @@ const fotosSessao = {};
 let sessao = null, souAprovador = false;
 
 // Colunas próprias da tabela; o resto do formulário vai inteiro em "dados".
-const FORA_DE_DADOS = ['id', 'corretor', 'status', 'codigo', 'codigo_imoview', 'enviado_em', 'aprovado_em', 'atualizado_em', 'obs_devolucao', 'historico'];
+const FORA_DE_DADOS = ['id', 'corretor', 'status', 'codigo', 'codigo_imoview', 'imoview', 'enviado_em', 'aprovado_em', 'atualizado_em', 'obs_devolucao', 'historico'];
 const dataBR = (ts) => ts ? new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) : null;
 function deLinha(r) {
   return Object.assign(novoImovel(r.corretor_id), r.dados || {}, {
-    id: r.id, corretor: r.corretor_id, status: r.status, tipo: r.tipo || '', codigo: r.codigo, codigo_imoview: r.codigo_imoview || '',
+    id: r.id, corretor: r.corretor_id, status: r.status, tipo: r.tipo || '', codigo: r.codigo, codigo_imoview: r.codigo_imoview || '', imoview: r.imoview || null,
     enviado_em: dataBR(r.enviado_em), aprovado_em: dataBR(r.aprovado_em), atualizado_em: r.atualizado_em, obs_devolucao: r.obs_devolucao || '', historico: [],
   });
 }
@@ -567,7 +583,7 @@ function cartao(im) {
     <div class="nota" style="border-color:${cor};color:${cor}">${total}</div>
     <div>
       <div class="t">${esc(TIPOS[im.tipo] || 'Tipo não definido')} · ${esc(im.bairro || 'sem bairro')}</div>
-      <div class="s">${esc(im.end || 'Endereço não preenchido')} · ${brl(im.venda)}${gestor() ? ' · ' + esc(CORRETORES[im.corretor] || '') : ''}</div>
+      <div class="s">${esc(im.end || 'Endereço não preenchido')} · ${brl(im.venda && numBR(im.venda))}${gestor() ? ' · ' + esc(CORRETORES[im.corretor] || '') : ''}</div>
       <div class="selos"><span class="selo ${st.c}">${st.t}</span>${im.status === 'revisao' ? `<span class="selo">${im.link_enviado ? 'veio do celular' : 'celular · pela metade'}</span>` : ''}${at ? `<span class="selo ${at.c}">${at.t}</span>` : ''}<span class="selo">${codigoTxt(im)}</span>${im.codigo_imoview ? `<span class="selo">Imoview ${esc(im.codigo_imoview)}</span>` : ''}</div>
     </div>
     <div class="s" style="text-align:right">${fx.t}</div>
@@ -787,7 +803,7 @@ function corpoPasso() {
     ${t !== 'terreno' ? `<div class="q">${escolha('aver', constr + ' está averbad' + (t === 'casa' || t === 'sala' ? 'a' : 'o') + ' na matrícula?', [['sim', 'Sim, averbado'], ['nao', 'Não ou só parte averbada'], ['naosei', 'Não sei']])}${avisoAver}${F.aver === 'sim' ? anexo('aver_arq', 'Comprovante da averbação', 'Opcional: certidão ou página da matrícula com a averbação') : ''}</div>` : ''}
     <div class="q"><label>Proprietário</label>
       <div class="grade">${campo('prop_nome', 'Nome completo *', 'Como está no documento')}${campo('prop_tel', 'Celular / WhatsApp *', '(48) 99999-9999', 'tel')}</div>
-      <div class="grade">${campo('prop_cpf', 'CPF', '000.000.000-00')}${campo('prop_email', 'E-mail', 'nome@email.com', 'email')}</div>
+      <div class="grade">${campo('prop_cpf', 'CPF *', '000.000.000-00')}${campo('prop_email', 'E-mail', 'nome@email.com', 'email')}</div>
       <div class="grade">${campo('prop_prof', 'Profissão', 'Ex.: comerciante')}${escolha('prop_civil', 'Estado civil', [['solteiro', 'Solteiro(a)'], ['casado', 'Casado(a)'], ['uniao', 'União estável'], ['divorciado', 'Divorciado(a)'], ['viuvo', 'Viúvo(a)']])}</div>
       ${campo('prop_end', 'Endereço do proprietário', 'Rua, número, bairro, cidade', 'text', 'Onde ele mora (pode ser diferente do imóvel).')}
       ${campo('prop_outros', 'Outros proprietários (se tiver)', 'Nome e celular de cada um')}
@@ -1084,6 +1100,91 @@ async function gravarF(status) {
   return data;
 }
 
+// ---------- Imoview ----------
+// Aprovou, o imóvel é cadastrado no Imoview e aparece no site. Quem faz é a função crm-vendas-imoview (a chave fica só no servidor).
+let ENVIO = null; // { id, txt } enquanto esta tela está enviando
+async function chamarImoview(acao, id, fotos = [], forcar = false) {
+  const corpo = new FormData();
+  corpo.append('acao', acao); corpo.append('imovel', id);
+  if (forcar) corpo.append('forcar', '1');
+  fotos.forEach((b, i) => corpo.append('fotos', b, `foto-${i + 1}.jpg`));
+  const { data, error } = await db.functions.invoke('crm-vendas-imoview', { body: corpo, region: 'sa-east-1' }); // o Imoview só aceita acesso do Brasil
+  if (error) {
+    const r = await error.context?.json?.().catch(() => null);
+    throw new Error(r?.erro || 'Não consegui falar com o servidor. Atualize a página para ver como ficou.');
+  }
+  return data;
+}
+// Foto de celular é pesada: reduz para no máximo 1920 px antes de mandar
+async function fotosParaEnviar(im, progresso) {
+  const paths = im.fotos_paths || [], saida = [];
+  for (const [i, path] of paths.entries()) {
+    progresso(`Preparando fotos: ${i + 1} de ${paths.length}…`);
+    try {
+      const { data, error } = await db.storage.from('crm-vendas').download(path);
+      if (error) throw error;
+      const bmp = await createImageBitmap(data), k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+      const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+      if (!b) throw new Error();
+      saida.push(b);
+    } catch { throw new Error(`Não consegui abrir a foto ${i + 1} (${im.fotos?.[i] || 'sem nome'}). Troque essa foto na ficha.`); }
+  }
+  return saida;
+}
+async function enviarImoview(id, { aprovar = false, obs = null, forcar = false } = {}) {
+  const im = DB.imoveis.find(i => i.id === id); if (!im || ENVIO) return;
+  const naTela = () => tela.nome === 'det' && tela.id === id;
+  const mostrar = (txt) => { ENVIO = { id, txt }; const el = document.getElementById('envio'); if (el && naTela()) el.textContent = txt; };
+  let falha = '';
+  mostrar('Conferindo a ficha…'); render();
+  try {
+    const { faltas } = await chamarImoview('conferir', id);
+    if (faltas.length) throw new Error('Para enviar ao Imoview, falta: ' + faltas.join(', ') + '.');
+    const fotos = await fotosParaEnviar(im, mostrar);
+    if (aprovar) {
+      const { error } = await db.rpc('crm_vendas_aprovar', { p_imovel: id, p_obs: obs });
+      if (error) throw new Error(error.message);
+    }
+    mostrar('Cadastrando no Imoview… não feche esta página.');
+    await chamarImoview('enviar', id, fotos, forcar);
+  } catch (e) { falha = e.message; }
+  ENVIO = null;
+  await carregar();
+  if (naTela() || tela.nome === 'aprovacao' || tela.nome === 'lista') render();
+  const el = document.getElementById('erro');
+  if (falha && naTela() && el) el.textContent = falha; else if (falha) aviso(falha, true);
+}
+async function acaoImoview(acao, id) {
+  if (ENVIO) return;
+  ENVIO = { id, txt: acao === 'publicar' ? 'Publicando no site…' : 'Vinculando…' }; render();
+  let falha = '';
+  try { await chamarImoview(acao, id); } catch (e) { falha = e.message; }
+  ENVIO = null; await carregar(); render();
+  if (falha) aviso(falha, true);
+}
+function blocoImoview(im) {
+  if (im.status !== 'ativo' || !gestor()) return '';
+  const v = im.imoview || {}, cod = `<b>${esc(v.codigo || im.codigo_imoview)}</b>`;
+  const enviar = (t) => `<button class="principal" data-enviarimo="${im.id}">${t}</button>`;
+  const parado = v.estado === 'enviando' && Date.now() - new Date(v.em) > 5 * 60000;
+  const mao = `<div class="dica" style="margin-top:6px">O que o Imoview não recebe pelo CRM e precisa ser feito lá: marcar o captador${im.prop_outros ? ', incluir os outros proprietários' : ''} e, se mudar, ajustar preço ou dados.</div>`;
+  let txt, bot = '';
+  if (ENVIO?.id === im.id) txt = `<span id="envio">${esc(ENVIO.txt)}</span>`;
+  else if (v.estado === 'no_site') txt = `✓ No Imoview com o código ${cod} e marcado para aparecer no site.${mao}`;
+  else if (v.estado === 'cadastrado') { txt = `${esc(v.msg || 'Está no Imoview, mas ainda não foi publicado no site.')} Código ${cod}.${mao}`; bot = `<button class="principal" data-publicarimo="${im.id}">Publicar no site</button>`; }
+  else if (v.estado === 'vinculado') txt = `Vinculado ao imóvel ${cod}, que já estava no Imoview. Nada foi cadastrado nem mudado lá.`;
+  else if (v.estado === 'existe') { txt = `O Imoview já tem um imóvel neste endereço, com o código ${cod}. É o mesmo?`; bot = `<button class="principal" data-vincularimo="${im.id}">Sim, usar esse código</button><button data-enviarimo="${im.id}" data-forcar="1">Não, cadastrar como novo</button>`; }
+  else if (v.estado === 'enviando' && !parado) txt = 'Sendo enviado ao Imoview. Atualize a página em alguns minutos.';
+  else if (v.estado === 'incerto' || parado) { txt = `Não deu para confirmar se o Imoview cadastrou${v.msg ? ' (' + esc(v.msg) + ')' : ''}. Procure o endereço lá antes de tentar de novo.`; bot = enviar('Tentar de novo'); }
+  else if (v.estado === 'erro') { txt = `Não foi para o Imoview: ${esc(v.msg)}.`; bot = enviar('Tentar de novo'); }
+  else if (im.codigo_imoview) txt = `Já estava no Imoview com o código ${cod}, informado na ficha. Por isso não foi cadastrado de novo.`;
+  else { txt = 'Ainda não foi para o Imoview.'; bot = enviar('Enviar ao Imoview e ao site'); }
+  return `<div class="card" style="background:var(--fundo);margin-top:12px"><h3 style="margin:0 0 6px;font-size:15px">Imoview e site</h3><div style="font-size:14px">${txt}</div>
+    <div class="erro" id="erro"></div>${bot ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${bot}</div>` : ''}</div>`;
+}
+
 // ---------- detalhe ----------
 function telaDetalhe() {
   const im = DB.imoveis.find(i => i.id === tela.id);
@@ -1110,8 +1211,9 @@ function telaDetalhe() {
         ${im.status === 'revisao' ? `<div class="aviso" style="background:var(--ambar-claro);color:var(--ambar);margin-top:12px">Veio do link no celular${im.link_enviado ? '' : ' (ficou pela metade)'}. Confira a ficha, ajuste o que faltou e envie ao gestor.</div>` : ''}
         ${im.status === 'devolvido' && im.obs_devolucao ? `<div class="aviso" style="background:var(--destaque-claro);color:var(--destaque);margin-top:12px"><b>Motivo da devolução:</b> ${esc(im.obs_devolucao)}</div>` : ''}
         ${at && at.n >= 61 ? `<div class="aviso" style="background:var(--vermelho-claro);color:var(--vermelho);margin-top:12px">Passou de 60 dias sem atualização: pela regra, a posse deste agenciamento passa para outro corretor.</div>` : ''}
+        ${blocoImoview(im)}
         <div class="bloco" style="margin-top:14px"><h3>Dados</h3>
-          ${L('Valor de venda', brl(im.venda))}${L('Condomínio', im.condominio && brl(im.condominio))}${L('IPTU por ano', im.iptu && brl(im.iptu))}
+          ${L('Valor de venda', brl(im.venda && numBR(im.venda)))}${L('Condomínio', im.condominio && brl(numBR(im.condominio)))}${L('IPTU por ano', im.iptu && brl(numBR(im.iptu)))}
           ${L(im.tipo === 'apto' || im.tipo === 'sala' ? 'Área privativa' : 'Área', im.area && im.area + ' m²')}${L('Área global', im.area_global && im.area_global + ' m²')}${L('Terreno', im.area_terreno && im.area_terreno + ' m²')}${L('Medidas (frente x laterais)', im.medidas && im.medidas + ' m')}
           ${L('Quartos / suítes / banheiros', [im.quartos, im.suites, im.banh].some(x => !vazio(x)) ? `${im.quartos || 0} / ${im.suites || 0} / ${im.banh || 0}` : '')}
           ${L('Salas', im.salas)}${L('Vagas', vazio(im.vagas) ? '' : im.vagas + ({ coberta: ' (coberta)', descoberta: ' (descoberta)', ambas: ' (coberta e descoberta)' }[im.vaga_tipo] || ''))}${L('Andar', im.andar)}${L('Andares do prédio', im.andares)}${L('Unidades por andar', im.unid_andar)}${L('Elevadores', im.elevadores)}${L('Posição solar', im.posicao)}${L('Topografia', im.topografia)}${L('Zoneamento', im.zoneamento)}${L('Atividades permitidas', im.usos)}
@@ -1140,8 +1242,9 @@ function telaDetalhe() {
         <div class="card" style="background:var(--fundo)">
           <h3 style="margin:0 0 8px;font-size:15px">Sua decisão</h3>
           <textarea id="obs" rows="2" placeholder="Observação (obrigatória para devolver): ex. falta foto da cozinha"></textarea>
+          ${im.codigo_imoview ? `<div class="dica">A ficha informa que ele já está no Imoview (código ${esc(im.codigo_imoview)}). Ao aprovar, não será cadastrado de novo.</div>` : '<div class="dica">Ao aprovar, o imóvel é cadastrado no Imoview e já aparece no site.</div>'}
           <div class="erro" id="erro"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="principal" data-aprovar="${im.id}">Aprovar agenciamento</button><button data-devolver="${im.id}">Devolver para o corretor</button></div>
+          ${ENVIO?.id === im.id ? `<div id="envio" style="font-size:14px">${esc(ENVIO.txt)}</div>` : `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="principal" data-aprovar="${im.id}">${im.codigo_imoview ? 'Aprovar agenciamento' : 'Aprovar e enviar ao Imoview'}</button><button data-devolver="${im.id}">Devolver para o corretor</button></div>`}
         </div>` : ''}
         <div class="bloco" style="margin-top:14px" id="hist"></div>
       </div>
@@ -1253,9 +1356,11 @@ async function enviarArquivos(k, arquivos) {
 function validarPasso() {
   if (passo === 0 && !F.tipo) return 'Escolha o tipo do imóvel.';
   if (passo === 0 && (!F.cep || !F.rua || !F.numero || !F.bairro || !F.cidade)) return 'Preencha CEP, rua, número, bairro e cidade.';
-  if (passo === 1 && !(+F.venda > 0)) return 'Informe o valor de venda.';
+  if (passo === 1 && !(numBR(F.venda) > 0)) return 'Informe o valor de venda.';
+  if (passo === 1 && numBR(F.venda) < VENDA_MINIMA) return `O valor de venda ficou ${brl(numBR(F.venda))}. Confira e digite o valor completo.`;
   if (passo === 5 && !String(F.mat_num).trim()) return 'Informe o número da matrícula para continuar.';
   if (passo === 5 && (!String(F.prop_nome).trim() || String(F.prop_tel).replace(/\D/g, '').length < 10)) return 'Informe o nome e o celular do proprietário (com DDD) para continuar.';
+  if (passo === 5 && !docValido(F.prop_cpf)) return String(F.prop_cpf).trim() ? 'O CPF do proprietário não confere. Veja se algum número foi trocado.' : 'Informe o CPF do proprietário para continuar.';
   return '';
 }
 
@@ -1304,8 +1409,9 @@ document.addEventListener('click', e => {
     const { completo, linhas } = pontuar(F);
     const semDono = !String(F.prop_nome).trim() || String(F.prop_tel).replace(/\D/g, '').length < 10;
     const semPerto = !F.perto_ok || pertoMudou(F); // endereço ou ponto do mapa mudou depois da conferência
-    if (!completo || !F.mat_num || semDono || semPerto) {
-      const faltam = (F.mat_num ? [] : ['número da matrícula']).concat(semDono ? ['nome e celular do proprietário'] : []).concat(semPerto ? ['conferir o que tem perto (última etapa)'] : []).concat(linhas.filter(l => l.o && !l.ok).map(l => l.l.toLowerCase()));
+    const semCpf = !docValido(F.prop_cpf);
+    if (!completo || !F.mat_num || semDono || semCpf || semPerto) {
+      const faltam = (F.mat_num ? [] : ['número da matrícula']).concat(semDono ? ['nome e celular do proprietário'] : []).concat(semCpf ? ['CPF do proprietário (completo e certo)'] : []).concat(semPerto ? ['conferir o que tem perto (última etapa)'] : []).concat(linhas.filter(l => l.o && !l.ok).map(l => l.l.toLowerCase()));
       document.getElementById('erro').textContent = 'Para enviar, falta: ' + faltam.join(', ') + '.';
       return;
     }
@@ -1317,6 +1423,7 @@ document.addEventListener('click', e => {
   else if (ds.aprovar || ds.devolver) {
     const obs = document.getElementById('obs').value.trim();
     if (ds.devolver && !obs) { document.getElementById('erro').textContent = 'Escreva o que o corretor precisa ajustar.'; return; }
+    if (ds.aprovar && !DB.imoveis.find(i => i.id === ds.aprovar)?.codigo_imoview) { enviarImoview(ds.aprovar, { aprovar: true, obs: obs || null }); return; }
     const fn = ds.aprovar ? 'crm_vendas_aprovar' : 'crm_vendas_devolver';
     db.rpc(fn, { p_imovel: ds.aprovar || ds.devolver, p_obs: obs || null }).then(async ({ error }) => {
       if (error) { document.getElementById('erro').textContent = error.message; return; }
@@ -1324,6 +1431,9 @@ document.addEventListener('click', e => {
       await carregar(); tela = { nome: 'aprovacao' }; render();
     });
   }
+  else if (ds.enviarimo) enviarImoview(ds.enviarimo, { forcar: !!ds.forcar });
+  else if (ds.publicarimo) acaoImoview('publicar', ds.publicarimo);
+  else if (ds.vincularimo) acaoImoview('vincular', ds.vincularimo);
   else if (ds.atualizei) {
     db.rpc('crm_vendas_registrar_atualizacao', { p_imovel: ds.atualizei }).then(async ({ error }) => {
       if (error) { aviso(error.message, true); return; }
