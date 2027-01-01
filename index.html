@@ -527,7 +527,7 @@ function render() {
   document.getElementById('abas').hidden = modoLink;
   const abas = gestor() ? [['painel', 'Painel']] : [];
   if (veEntrada()) abas.push(['entrada', ENT.lista.length ? `Entrada (${ENT.lista.length})` : 'Entrada']);
-  abas.push(['fila', 'Fila do dia'], ['pre', 'Pré-atendimento'], ['funil', 'Funil de vendas'], ['nut', 'Nutrição'], ['desc', 'Descartados'], ['lista', 'Imóveis'], ['ativ', 'Atividades'], ['pontos', 'Pontuação'], ['comissao', 'Comissão'], ['cursos', 'Cursos']);
+  abas.push(['fila', 'Fila do dia'], ['pre', 'Pré-atendimento'], ['funil', 'Funil de vendas'], ['nut', 'Nutrição'], ['desc', 'Descartados'], ['lista', 'Imóveis'], ['ativ', 'Atividades'], ['pontos', 'Pontuação'], ['comissao', 'Comissão'], ['cursos', 'Cursos e utilizáveis']);
   if (gestor()) { const n = DB.imoveis.filter(i => i.status === 'aguardando').length + POSSE.length + CONF.length; abas.push(['aprovacao', n ? `Aprovação 🔔 ${n}` : 'Aprovação (0)']); }
   const leadAberto = tela.nome === 'lead' ? FUN.leads.find(x => x.id === tela.id) : null;
   const atual = leadAberto ? (tela.de || abaDoLead(leadAberto))
@@ -1719,17 +1719,23 @@ async function carregarDescartados() {
   DESC.mot = mot; DESC.carregado = true;
   if (tela.nome === 'desc') render();
 }
-// ---------- cursos (área de membros na Kiwify; cada corretor entra com o próprio login de lá) ----------
+// ---------- cursos e utilizáveis do dia a dia (área de membros na Kiwify; cada corretor entra com o próprio login de lá) ----------
 const CURSOS = [
   { nome: 'Onboarding Projetar Imóveis', texto: 'Aulas para os corretores da Projetar.', link: 'https://members.kiwify.com/?club=09bd3472-51b5-40b4-afe7-c4bb4144ddc4' },
 ];
+const UTILIZAVEIS = [
+  { nome: 'Simulador Caixa', texto: 'Simulação de financiamento habitacional.', link: 'https://simuladorhabitacao.caixa.gov.br/home' },
+  { nome: 'Imoview', texto: 'Sistema da imobiliária.', link: 'https://app.imoview.com.br/Login/LogOn?ReturnUrl=%2f' },
+];
 function telaCursos() {
-  return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">${CURSOS.map(c => `
+  const bloco = (titulo, itens, acao) => `<h2 style="margin:0 0 12px">${titulo}</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:28px">${itens.map(c => `
     <a class="card" href="${esc(c.link)}" target="_blank" rel="noopener" style="display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit">
       <h2 style="margin:0">${esc(c.nome)}</h2>
       <span class="dica">${esc(c.texto)}</span>
-      <span style="color:var(--azul);font-weight:600;margin-top:8px">Acessar curso ↗</span>
+      <span style="color:var(--azul);font-weight:600;margin-top:8px">${acao} ↗</span>
     </a>`).join('')}</div>`;
+  return bloco('Cursos', CURSOS, 'Acessar curso') + bloco('Utilizáveis do dia a dia', UTILIZAVEIS, 'Abrir');
 }
 function telaDescartados() {
   if (!FUN.cfg) return '<div class="vazio">Carregando…</div>';
